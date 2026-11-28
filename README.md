@@ -1,4 +1,4 @@
-# Plora AI GPU Database
+# Jascal AI GPU Database
 
 Comprehensive GPU specifications database with architecture, manufacturing, API support, performance details, and kernel development specs.
 
@@ -89,20 +89,20 @@ Take a look at [`docs/meaning-fields.md`](docs/meaning-fields.md) to understand 
 You can use the following URL to capture GPU screenshots. You can retrieve the `tpu_id` value from the JSON.
 
 ```
-https://raw.githubusercontent.com/PloraAI/gpu-images/refs/heads/main/front-thumb/{tpu_id}.jpg
+https://raw.githubusercontent.com/JascalAI/gpu-images/refs/heads/main/front-thumb/{tpu_id}.jpg
 ```
 
 ## Usage
 
 **Direct URL:**
 ```
-https://raw.githubusercontent.com/PloraAI/gpu-database/main/data/nvidia.json
+https://raw.githubusercontent.com/JascalAI/gpu-database/main/data/nvidia.json
 ```
 
 **JavaScript:**
 ```javascript
 const gpus = await fetch(
-  'https://raw.githubusercontent.com/PloraAI/gpu-database/main/data/nvidia.json'
+  'https://raw.githubusercontent.com/JascalAI/gpu-database/main/data/nvidia.json'
 ).then(r => r.json());
 
 const rtx4090 = gpus.find(g => g.name === 'GeForce RTX 4090');
@@ -115,7 +115,7 @@ console.log(rtx4090.memory_size_gb);     // 24.0
 import requests
 
 gpus = requests.get(
-    'https://raw.githubusercontent.com/PloraAI/gpu-database/main/data/nvidia.json'
+    'https://raw.githubusercontent.com/JascalAI/gpu-database/main/data/nvidia.json'
 ).json()
 
 rtx4090 = next(g for g in gpus if g['name'] == 'GeForce RTX 4090')
@@ -136,7 +136,7 @@ struct Gpu {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let url = "https://raw.githubusercontent.com/PloraAI/gpu-database/main/data/nvidia.json";
+    let url = "https://raw.githubusercontent.com/JascalAI/gpu-database/main/data/nvidia.json";
     
     let gpus: Vec<Gpu> = reqwest::get(url)
         .await?
@@ -184,4 +184,4 @@ If this repository is no longer up to date, you can update it using the Python s
 
 ---
 
-Built by [Plora AI](https://www.yorastudioplus.com)
+Built by [Jascal AI](https://www.yorastudioplus.com)
