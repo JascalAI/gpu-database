@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>GPU Spec Browser</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --card: #181b21;
+        --tx: #e8eaed;
+        --mu: #9aa3ae;
+        --bd: #2c313a;
+        --ac: #818cf8;
+        --gb: #12351f;
+        --ob: #3a2a0c;
+        --rb: #3d1517;
+        --g: #16a34a;
+        --o: #ea8a0c;
+        --r: #dc2626;
+        color-scheme: dark;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--tx);
+        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      .w {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 4px;
+        color: var(--tx);
+      }
+      .sub {
+        color: var(--mu);
+        margin: 0 0 18px;
+        font-size: 14px;
+      }
+      .hd {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 4px;
+      }
+      .lg {
+        position: relative;
+        flex: none;
+      }
+      .lb {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--bd);
+        background: var(--card);
+        color: var(--tx);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font: inherit;
+        cursor: pointer;
+      }
+      .lm {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 4px);
+        z-index: 40;
+        min-width: 230px;
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 10px;
+        padding: 4px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      }
+      .lo {
+        display: flex;
+        width: 100%;
+        gap: 8px;
+        align-items: center;
+        border: 0;
+        background: none;
+        color: var(--tx);
+        padding: 8px 10px;
+        border-radius: 8px;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+      .lo small {
+        color: var(--mu);
+        font-size: 11px;
+      }
+      .lo:hover,
+      .lo.on {
+        background: var(--bg);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      @media (max-width: 820px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .c {
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      input[type="search"] {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--tx);
+        font: inherit;
+      }
+      .status {
+        font-size: 12px;
+        color: var(--mu);
+        margin: 10px 0 6px;
+      }
+      .status button {
+        margin-left: 8px;
+        border: 1px solid var(--bd);
+        background: var(--bg);
+        color: var(--tx);
+        border-radius: 6px;
+        padding: 2px 8px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .list {
+        max-height: 68vh;
+        overflow: auto;
+        margin: 0 -6px;
+        padding: 0 6px;
+      }
+      .it {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        width: 100%;
+        border: 0;
+        background: none;
+        color: var(--tx);
+        padding: 8px 10px;
+        border-radius: 8px;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+      .it:hover {
+        background: var(--bg);
+      }
+      .it.on {
+        background: var(--bg);
+        box-shadow: inset 3px 0 0 var(--ac);
+      }
+      .it span {
+        font-size: 12px;
+        color: var(--mu);
+      }
+      .empty {
+        color: var(--mu);
+        text-align: center;
+        padding: 60px 16px;
+        font-size: 14px;
+      }
+      .pic {
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        border: 1px solid var(--bd);
+        border-radius: 10px;
+        background: var(--bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .pic img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+      .ph {
+        font-size: 56px;
+        font-weight: 700;
+        color: var(--bd);
+      }
+      .title {
+        margin: 14px 0 2px;
+        font-size: 20px;
+        font-weight: 650;
+      }
+      .meta {
+        color: var(--mu);
+        font-size: 14px;
+      }
+      .specs {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .sp {
+        border: 1px solid var(--bd);
+        border-radius: 10px;
+        padding: 12px;
+        background: var(--bg);
+      }
+      .sp small {
+        display: block;
+        color: var(--mu);
+        font-size: 12px;
+      }
+      .sp strong {
+        font-size: 20px;
+        font-weight: 650;
+      }
+      .sp em {
+        font-style: normal;
+        color: var(--mu);
+        font-size: 13px;
+        margin-left: 3px;
+      }
+      .sp.na strong {
+        color: var(--mu);
+      }
+      .tbl {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px 14px;
+        margin-top: 16px;
+        font-size: 14px;
+        border-top: 1px solid var(--bd);
+        padding-top: 12px;
+      }
+      .tbl span:nth-child(odd) {
+        color: var(--mu);
+      }
+      .tbl span:nth-child(even) {
+        text-align: right;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--mu);
+        margin-top: 14px;
+      }
+      .hide {
+        display: none;
+      }
+      .warn {
+        background: var(--rb);
+        border-left: 4px solid var(--r);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 14px;
+        margin-bottom: 10px;
+      }
+      .tpu-url {
+        color: #ffffff;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="w">
+      <div class="hd">
+        <div>
+          <h1 id="ttl"></h1>
+          <p class="sub" id="sub"></p>
+        </div>
+        <div class="lg">
+          <button type="button" class="lb" id="lbtn" aria-haspopup="listbox">
+            <span id="lflag"></span><span id="lname"></span><span>▾</span>
+          </button>
+          <div class="lm hide" id="lmenu" role="listbox"></div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="c">
+          <input type="search" id="q" autocomplete="off" />
+          <div class="status" id="status"></div>
+          <div class="list" id="list"></div>
+        </section>
+
+        <section class="c" id="detail"></section>
+      </div>
+    </div>
+
+    <script>
+      const DATA_URL =
+        "https://raw.githubusercontent.com/JascalAI/gpu-database/main/data/all.json";
+      const IMG_URL = (id) =>
+        "https://raw.githubusercontent.com/JascalAI/gpu-images/refs/heads/main/front-thumb/" +
+        encodeURIComponent(id) +
+        ".jpg";
+      const LIMIT = 150;
+
+      const I18N = {
+        en: {
+          title: "GPU Spec Browser",
+          sub: "Every graphics card in the JascalAI gpu-database, loaded live from GitHub.",
+          search: "Search by name, vendor or architecture",
+          loading: "Loading data…",
+          loaded: (n) => n + " GPUs loaded",
+          failed: "Could not load data from GitHub.",
+          retry: "Retry",
+          shown: (a, b) => "Showing " + a + " of " + b + ". Refine the search to see more.",
+          none: "No GPUs match your search.",
+          pick: "Select a GPU from the list to see its specs.",
+          vram: "Memory",
+          bw: "Bandwidth",
+          fp16: "FP16 compute",
+          fp32: "FP32 compute",
+          tensor: "Tensor cores",
+          bus: "Memory bus",
+          mtype: "Memory type",
+          tdp: "TDP",
+          arch: "Architecture",
+          vendor: "Vendor",
+          tpu: "TechPowerUp ID",
+          missing: "Some values are not available in the database.",
+          noimg: "No image",
+        },
+        tr: {
+          title: "GPU Özellik Tarayıcı",
+          sub: "JascalAI gpu-database içindeki tüm ekran kartları, GitHub'dan canlı yüklenir.",
+          search: "İsim, üretici veya mimariye göre ara",
+          loading: "Veriler yükleniyor…",
+          loaded: (n) => n + " GPU yüklendi",
+          failed: "Veriler GitHub'dan yüklenemedi.",
+          retry: "Tekrar dene",
+          shown: (a, b) => b + " karttan " + a + " tanesi gösteriliyor. Daha fazlası için aramayı daraltın.",
+          none: "Aramanızla eşleşen ekran kartı yok.",
+          pick: "Özelliklerini görmek için listeden bir ekran kartı seçin.",
+          vram: "Bellek",
+          bw: "Bant genişliği",
+          fp16: "FP16 işlem gücü",
+          fp32: "FP32 işlem gücü",
+          tensor: "Tensor çekirdeği",
+          bus: "Bellek veri yolu",
+          mtype: "Bellek tipi",
+          tdp: "TDP",
+          arch: "Mimari",
+          vendor: "Üretici",
+          tpu: "TechPowerUp ID",
+          missing: "Bazı değerler veritabanında mevcut değil.",
+          noimg: "Görsel yok",
+        },
+      };
+
+      const LANGS = [
+        { code: "en", flag: "🇬🇧", native: "English" },
+        { code: "tr", flag: "🇹🇷", native: "Türkçe" },
+      ];
+      let LANG = (navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
+      let GPUS = [];
+      let SHOWN = [];
+      let SELECTED = null;
+      let STATE = "loading";
+
+      const $ = (id) => document.getElementById(id);
+      const t = (k, ...a) => {
+        const v = I18N[LANG][k];
+        return typeof v === "function" ? v(...a) : v;
+      };
+      const esc = (s) =>
+        String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+      // Returns a finite number, or null when the database has no usable value.
+      const num = (v) => {
+        const n = +v;
+        return v === null || v === undefined || v === "" || !Number.isFinite(n) || n <= 0 ? null : n;
+      };
+      const fmt = (v, dp = 0) =>
+        v === null ? "—" : v.toLocaleString(LANG === "tr" ? "tr-TR" : "en-US", { maximumFractionDigits: dp, minimumFractionDigits: 0 });
+
+      function applyStatic() {
+        document.documentElement.lang = LANG;
+        document.title = t("title");
+        $("ttl").textContent = t("title");
+        $("sub").textContent = t("sub");
+        $("q").placeholder = t("search");
+        buildLangMenu();
+      }
+      function langName(code, inLang) {
+        try {
+          const n = new Intl.DisplayNames([inLang], { type: "language" }).of(code);
+          return n ? n.charAt(0).toLocaleUpperCase(inLang) + n.slice(1) : code;
+        } catch (e) {
+          return code;
+        }
+      }
+      function buildLangMenu() {
+        const cur = LANGS.find((l) => l.code === LANG) || LANGS[0];
+        $("lflag").textContent = cur.flag;
+        $("lname").textContent = cur.native;
+        $("lmenu").innerHTML = LANGS.map((l) => {
+          const tr = langName(l.code, LANG);
+          const small =
+            tr.toLowerCase() !== l.native.toLowerCase()
+              ? " <small>(" + esc(tr) + ")</small>"
+              : "";
+          return (
+            '<button type="button" class="lo' +
+            (l.code === LANG ? " on" : "") +
+            '" role="option" data-c="' +
+            l.code +
+            '"><span>' +
+            l.flag +
+            "</span><span>" +
+            esc(l.native) +
+            small +
+            "</span></button>"
+          );
+        }).join("");
+      }
+
+      function renderStatus() {
+        const el = $("status");
+        if (STATE === "loading") el.innerHTML = esc(t("loading"));
+        else if (STATE === "failed")
+          el.innerHTML = esc(t("failed")) + '<button type="button" id="retry">' + esc(t("retry")) + "</button>";
+        else el.textContent = t("loaded", GPUS.length);
+      }
+
+      function matches(d, tokens) {
+        const hay = ((d.manufacturer || "") + " " + d.name + " " + (d.architecture || "")).toLowerCase();
+        return tokens.every((tk) => hay.includes(tk));
+      }
+
+      function renderList() {
+        const tokens = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const hit = GPUS.filter((d) => matches(d, tokens));
+        SHOWN = hit.slice(0, LIMIT);
+        if (!SHOWN.length) {
+          $("list").innerHTML = '<div class="empty">' + esc(t("none")) + "</div>";
+        } else {
+          $("list").innerHTML = SHOWN.map(
+            (d, i) =>
+              '<button type="button" class="it' +
+              (d === SELECTED ? " on" : "") +
+              '" data-i="' +
+              i +
+              '"><b>' +
+              esc(d.name) +
+              "</b><span>" +
+              esc(d.manufacturer || "—") +
+              (num(d.memory_size_gb) ? " · " + fmt(num(d.memory_size_gb)) + " GB" : "") +
+              "</span></button>",
+          ).join("");
+        }
+        const note = $("list").parentElement;
+        const existing = note.querySelector(".cnt");
+        const msg = hit.length > LIMIT ? t("shown", LIMIT, hit.length) : "";
+        if (existing) existing.textContent = msg;
+        else if (msg) {
+          const p = document.createElement("div");
+          p.className = "note cnt";
+          p.textContent = msg;
+          note.appendChild(p);
+        }
+      }
+
+      function specCard(label, value, unit) {
+        const na = value === null;
+        return (
+          '<div class="sp' +
+          (na ? " na" : "") +
+          '"><small>' +
+          esc(label) +
+          "</small><strong>" +
+          (na ? "—" : esc(value)) +
+          (!na && unit ? "<em>" + esc(unit) + "</em>" : "") +
+          "</strong></div>"
+        );
+      }
+
+      function renderDetail() {
+        const d = SELECTED;
+        if (!d) {
+          $("detail").innerHTML = '<div class="empty">' + esc(t("pick")) + "</div>";
+          return;
+        }
+        const vram = num(d.memory_size_gb);
+        const bw = num(d.memory_bandwidth_gb_s);
+        const fp16 = num(d.half_float_performance_gflop_s);
+        const fp32 = num(d.single_float_performance_gflop_s);
+        const tensor = num(d.tensor_cores);
+        const bus = num(d.memory_bus_bits);
+        const tdp = num(d.thermal_design_power_w);
+        const id = d.tpu_id ? String(d.tpu_id) : "";
+        const tpu_url = d.tpu_url ? String(d.tpu_url) : "#";
+        const initial = esc((d.name || "?").trim().charAt(0).toUpperCase());
+
+        const pic = id
+          ? '<img src="' + esc(IMG_URL(id)) + '" alt="' + esc(d.name) + '" onerror="this.remove();this.parentElement.querySelector(\'.ph\').style.display=\'block\'" />' +
+            '<div class="ph" style="display:none">' + initial + "</div>"
+          : '<div class="ph">' + initial + "</div>";
+
+        const missing = [vram, bw, fp16, fp32, tensor, bus, tdp].includes(null);
+
+        $("detail").innerHTML =
+          '<div class="pic">' + pic + "</div>" +
+          '<div class="title">' + esc(d.name) + "</div>" +
+          '<div class="meta">' + esc(d.manufacturer || "—") + (d.architecture ? " · " + esc(d.architecture) : "") + "</div>" +
+          '<div class="specs">' +
+          specCard(t("vram"), vram === null ? null : fmt(vram), "GB") +
+          specCard(t("bw"), bw === null ? null : fmt(bw), "GB/s") +
+          specCard(t("fp16"), fp16 === null ? null : fmt(fp16 / 1000, 2), "TFLOPS") +
+          specCard(t("fp32"), fp32 === null ? null : fmt(fp32 / 1000, 2), "TFLOPS") +
+          specCard(t("tensor"), tensor === null ? null : fmt(tensor)) +
+          specCard(t("bus"), bus === null ? null : fmt(bus), "-bit") +
+          specCard(t("tdp"), tdp === null ? null : fmt(tdp), "W") +
+          specCard(t("mtype"), d.memory_type ? String(d.memory_type) : null) +
+          "</div>" +
+          '<div class="tbl">' +
+          "<span>" + esc(t("vendor")) + "</span><span>" + esc(d.manufacturer || "—") + "</span>" +
+          "<span>" + esc(t("arch")) + "</span><span>" + esc(d.architecture || "—") + "</span>" +
+          "<span>" + esc(t("tpu")) + "</span>" + (tpu_url
+            ? '<a class="tpu-url" href="' + esc(tpu_url) + '" target="_blank" rel="noopener">' + esc(id) + "</a>"
+            : "<span>—</span>") +
+          "</div>" +
+          (missing ? '<div class="note">' + esc(t("missing")) + "</div>" : "");
+      }
+
+      function selectAt(i) {
+        SELECTED = SHOWN[i] || null;
+        renderList();
+        renderDetail();
+      }
+
+      function render() {
+        applyStatic();
+        renderStatus();
+        renderList();
+        renderDetail();
+      }
+
+      async function load() {
+        STATE = "loading";
+        renderStatus();
+        try {
+          const c = new AbortController();
+          const timer = setTimeout(() => c.abort(), 10000);
+          const r = await fetch(DATA_URL, { signal: c.signal });
+          clearTimeout(timer);
+          if (!r.ok) throw new Error("http");
+          const json = await r.json();
+          GPUS = (Array.isArray(json) ? json : [])
+            .filter((d) => d && d.name)
+            .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+          STATE = "ok";
+        } catch (e) {
+          GPUS = [];
+          STATE = "failed";
+        }
+        render();
+      }
+
+      $("lbtn").onclick = (e) => {
+        e.stopPropagation();
+        $("lmenu").classList.toggle("hide");
+      };
+      $("lmenu").addEventListener("click", (e) => {
+        const b = e.target.closest(".lo");
+        if (b) {
+          LANG = b.dataset.c;
+          $("lmenu").classList.add("hide");
+          render();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".lg")) $("lmenu").classList.add("hide");
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") $("lmenu").classList.add("hide");
+      });
+      $("q").addEventListener("input", renderList);
+      $("list").addEventListener("click", (e) => {
+        const b = e.target.closest(".it");
+        if (b) selectAt(+b.dataset.i);
+      });
+      $("status").addEventListener("click", (e) => {
+        if (e.target.id === "retry") load();
+      });
+
+      render();
+      load();
+    </script>
+  </body>
+</html>

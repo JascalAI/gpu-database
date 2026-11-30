@@ -1,0 +1,1909 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>LLM GPU Performance Analysis</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #fff;
+        --tx: #1b1f24;
+        --mu: #5d6773;
+        --bd: #dde1e6;
+        --ac: #4f46e5;
+        --g: #16a34a;
+        --o: #ea8a0c;
+        --r: #dc2626;
+        --gb: #dcfce7;
+        --ob: #ffedd5;
+        --rb: #fee2e2;
+        color-scheme: light;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0f1115;
+          --card: #181b21;
+          --tx: #e8eaed;
+          --mu: #9aa3ae;
+          --bd: #2c313a;
+          --ac: #818cf8;
+          --gb: #12351f;
+          --ob: #3a2a0c;
+          --rb: #3d1517;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #0f1115;
+        --card: #181b21;
+        --tx: #e8eaed;
+        --mu: #9aa3ae;
+        --bd: #2c313a;
+        --ac: #818cf8;
+        --gb: #12351f;
+        --ob: #3a2a0c;
+        --rb: #3d1517;
+        color-scheme: dark;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--tx);
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      .w {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 12px;
+        color: var(--mu);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .sub {
+        color: var(--mu);
+        margin: 0 0 18px;
+        font-size: 14px;
+      }
+      .hd {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .lg {
+        position: relative;
+        flex: none;
+      }
+      .lb {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--bd);
+        background: var(--card);
+        color: var(--tx);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font: inherit;
+        cursor: pointer;
+      }
+      .lm {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 4px);
+        z-index: 40;
+        min-width: 230px;
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 10px;
+        padding: 4px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      }
+      .lo {
+        display: flex;
+        width: 100%;
+        gap: 8px;
+        align-items: center;
+        border: 0;
+        background: none;
+        color: var(--tx);
+        padding: 8px 10px;
+        border-radius: 8px;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+      .lo small {
+        color: var(--mu);
+        font-size: 11px;
+      }
+      .lo:hover,
+      .lo.on {
+        background: var(--bg);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      @media (max-width: 820px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .c {
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        color: var(--mu);
+        margin: 10px 0 4px;
+      }
+      select,
+      input[data-num] {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--tx);
+        font: inherit;
+      }
+      .r2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .r2.one {
+        grid-template-columns: 1fr;
+      }
+      .chk {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 14px;
+        color: var(--tx);
+      }
+      .chk input {
+        width: auto;
+      }
+      .sw {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 10px;
+        font-size: 13px;
+        color: var(--tx);
+        cursor: pointer;
+      }
+      .sw input {
+        position: absolute;
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .sw i {
+        width: 34px;
+        height: 20px;
+        border-radius: 10px;
+        background: var(--bd);
+        position: relative;
+        transition: background 0.2s;
+        flex: none;
+      }
+      .sw i::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.2s;
+      }
+      .sw input:checked + i {
+        background: var(--ac);
+      }
+      .sw input:checked + i::after {
+        transform: translateX(14px);
+      }
+      .sw input:focus-visible + i {
+        outline: 2px solid var(--ac);
+        outline-offset: 2px;
+      }
+      .st {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 8px 10px;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        font-size: 14px;
+      }
+      .st b {
+        display: block;
+      }
+      .st span.d {
+        color: var(--mu);
+        font-size: 13px;
+      }
+      .st.g {
+        background: var(--gb);
+        border-left: 4px solid var(--g);
+      }
+      .st.o {
+        background: var(--ob);
+        border-left: 4px solid var(--o);
+      }
+      .st.r {
+        background: var(--rb);
+        border-left: 4px solid var(--r);
+      }
+      .dot {
+        font-size: 16px;
+        line-height: 1.3;
+      }
+      .bar {
+        height: 12px;
+        background: var(--bd);
+        border-radius: 6px;
+        overflow: hidden;
+        margin: 8px 0 4px;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--g);
+        transition: width 0.2s;
+      }
+      .res {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 6px;
+      }
+      .res div {
+        border: 1px solid var(--bd);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .res small {
+        color: var(--mu);
+        display: block;
+        font-size: 12px;
+      }
+      .res strong {
+        font-size: 22px;
+      }
+      .res em {
+        font-style: normal;
+        color: var(--mu);
+        font-size: 13px;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px 12px;
+        font-size: 14px;
+        margin-top: 10px;
+      }
+      .kv span:nth-child(odd) {
+        color: var(--mu);
+      }
+      .kv span:nth-child(even) {
+        text-align: right;
+      }
+      .warn {
+        background: var(--rb);
+        border: 1px solid var(--r);
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 10px;
+        font-size: 14px;
+        display: none;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--mu);
+        margin-top: 14px;
+      }
+      .dim {
+        opacity: 0.45;
+      }
+      .hide {
+        display: none;
+      }
+      .pk {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--mu);
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+      .pk.sel {
+        color: var(--tx);
+        font-weight: 600;
+        border-color: var(--ac);
+      }
+      .md {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: rgba(0, 0, 0, 0.55);
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: calc(env(safe-area-inset-top, 0px) + 6vh) 12px 12px;
+      }
+      .md.hide {
+        display: none;
+      }
+      .mb {
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        width: min(580px, 100%);
+        max-height: 80vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .mh {
+        display: flex;
+        gap: 8px;
+        padding: 12px;
+        border-bottom: 1px solid var(--bd);
+      }
+      .mh input {
+        flex: 1;
+        padding: 9px 11px;
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--tx);
+        font: inherit;
+      }
+      .mh button,
+      .cu {
+        border: 1px solid var(--bd);
+        background: var(--bg);
+        color: var(--tx);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font: inherit;
+        cursor: pointer;
+      }
+      .gl {
+        overflow: auto;
+        flex: 1;
+        padding: 6px;
+      }
+      .it {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        width: 100%;
+        border: 0;
+        background: none;
+        color: var(--tx);
+        padding: 8px 10px;
+        border-radius: 8px;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+      .it:hover {
+        background: var(--bg);
+      }
+      .it span {
+        font-size: 12px;
+        color: var(--mu);
+      }
+      .cu {
+        margin: 10px 12px 12px;
+        color: var(--ac);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="w">
+      <div class="hd">
+        <div>
+          <h1 data-i18n="title"></h1>
+          <p class="sub" data-i18n="sub"></p>
+        </div>
+        <div class="lg">
+          <button type="button" class="lb" id="lbtn" aria-haspopup="listbox">
+            <span id="lflag"></span><span id="lname"></span><span>▾</span>
+          </button>
+          <div class="lm hide" id="lmenu" role="listbox"></div>
+        </div>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="c">
+            <h2 data-i18n="h1"></h2>
+            <div id="src" class="note" style="margin: 0 0 8px"></div>
+            <label class="sw"><input type="checkbox" id="mf" /><i></i><span data-i18n="mf_chk"></span></label>
+            <label data-i18n="gpu_l"></label
+            ><button type="button" id="pick" class="pk">
+              <span id="pkTx"></span><span>🔍</span>
+            </button>
+            <div id="ginfo" class="note" style="margin: 6px 0 0"></div>
+            <div class="r2" id="gpuRow">
+              <div id="varW">
+                <label data-i18n="var_l"></label
+                ><select id="var"></select>
+              </div>
+              <div>
+                <label data-i18n="n_l"></label
+                ><input
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  id="n"
+                  data-num="int"
+                  data-min="1"
+                  data-max="16"
+                  data-def="1"
+                  value="1"
+                />
+              </div>
+            </div>
+            <div id="uvWrap" class="hide">
+              <label class="chk"
+                ><input type="checkbox" id="uvc" /><span
+                  data-i18n="uv_chk"
+                ></span
+              ></label>
+              <div id="uvBox" class="hide">
+                <label data-i18n="uv_l"></label
+                ><input
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  id="uv"
+                  data-num="dec"
+                  data-dp="2"
+                  data-def="max"
+                />
+                <div class="note" id="uvHint" style="margin: 4px 0 0"></div>
+              </div>
+            </div>
+            <div id="gsum" class="kv hide"></div>
+            <div id="tfFix" class="hide">
+              <label data-i18n="tf_in_l"></label>
+              <input
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                id="tfin"
+                data-num="dec"
+                data-max="100000"
+              />
+            </div>
+            <div id="customBox" class="hide">
+              <label data-i18n="cust_h"></label>
+              <div class="r2">
+                <div>
+                  <label data-i18n="cv_l"></label
+                  ><input
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    id="cv"
+                    data-num="dec"
+                    data-max="4096"
+                  />
+                </div>
+                <div>
+                  <label data-i18n="cb_l"></label
+                  ><input
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    id="cb"
+                    data-num="dec"
+                    data-max="100000"
+                  />
+                </div>
+                <div>
+                  <label data-i18n="ct_l"></label
+                  ><input
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    id="ct"
+                    data-num="dec"
+                    data-max="100000"
+                  />
+                </div>
+                <div>
+                  <label data-i18n="cl_l"></label
+                  ><input
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    id="cl"
+                    data-num="int"
+                    data-max="100000"
+                    value="0"
+                  />
+                </div>
+              </div>
+            </div>
+            <div id="multi">
+              <div class="r2">
+                <div>
+                  <label data-i18n="link_l"></label
+                  ><select id="link"></select>
+                </div>
+                <div>
+                  <label data-i18n="par_l"></label
+                  ><select id="par">
+                    <option value="layer" data-i18n="par_layer"></option>
+                    <option value="tp" data-i18n="par_tp"></option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="c" style="margin-top: 16px">
+            <h2 data-i18n="h2"></h2>
+            <div class="r2">
+              <div>
+                <label data-i18n="p_l"></label
+                ><input
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  id="p"
+                  data-num="dec"
+                  data-dp="3"
+                  data-min="0.1"
+                  data-def="8"
+                  data-max="100000"
+                  value="8"
+                />
+              </div>
+              <div id="apw" class="hide">
+                <label data-i18n="ap_l"></label
+                ><input
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  id="ap"
+                  data-num="dec"
+                  data-dp="3"
+                  data-min="0.1"
+                  data-def="3"
+                  data-max="100000"
+                  value="3"
+                />
+              </div>
+            </div>
+            <label class="chk"
+              ><input type="checkbox" id="moe" /><span data-i18n="moe_l"></span
+            ></label>
+            <div
+              class="note"
+              style="margin: 4px 0 0"
+              data-i18n="moe_note"
+            ></div>
+            <h2 style="margin-top: 18px" data-i18n="h3"></h2>
+            <div class="r2">
+              <div>
+                <label data-i18n="ctx_l"></label
+                ><select id="ctx"></select>
+              </div>
+              <div>
+                <label data-i18n="kvq_l"></label
+                ><select id="kvq">
+                  <option value="2">FP16</option>
+                  <option value="1.06">Q8</option>
+                  <option value="0.56">Q4</option>
+                </select>
+              </div>
+              <div>
+                <label data-i18n="kvo_l"></label
+                ><input
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  id="kvo"
+                  data-num="dec"
+                  data-max="100000"
+                  data-i18n-ph="kvo_ph"
+                />
+              </div>
+              <div>
+                <label data-i18n="pr_l"></label
+                ><input
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  id="pr"
+                  data-num="int"
+                  data-min="1"
+                  data-def="2048"
+                  data-max="10000000"
+                  value="2048"
+                />
+              </div>
+            </div>
+            <h2 style="margin-top: 18px" data-i18n="h4"></h2>
+            <select id="q"></select>
+          </div>
+        </div>
+        <div>
+          <div class="c">
+            <h2 data-i18n="h5"></h2>
+            <div class="warn" id="warn"></div>
+            <div id="checks"></div>
+            <div class="bar"><i id="bar"></i></div>
+            <div style="font-size: 13px; color: var(--mu)" id="barTx"></div>
+            <div class="kv" id="mem"></div>
+          </div>
+          <div class="c" style="margin-top: 16px" id="resC">
+            <h2 data-i18n="h6"></h2>
+            <div class="res" id="res"></div>
+            <div class="kv" id="spec"></div>
+            <p class="note" data-i18n="note"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="modal" class="md hide">
+      <div class="mb">
+        <div class="mh">
+          <input
+            type="search"
+            id="gs"
+            data-i18n-ph="search_ph"
+            autocomplete="off"
+          /><button type="button" id="mx">✕</button>
+        </div>
+        <div id="gl" class="gl"></div>
+        <button
+          type="button"
+          id="gc"
+          class="cu"
+          data-i18n="custom_btn"
+        ></button>
+      </div>
+    </div>
+
+    <script id="i18n">
+      /* ===== TRANSLATIONS =====
+   To add a language: 1) add an entry to LANGS, 2) copy the "en" block below to a new key
+   (same code as LANGS) and translate the values. Missing keys fall back to English.
+   {name} placeholders are replaced automatically. */
+      const LANGS = [
+        { code: "en", flag: "🇬🇧", native: "English" },
+        { code: "tr", flag: "🇹🇷", native: "Türkçe" },
+      ];
+      const I18N = {
+        en: {
+          title: "LLM GPU Performance Analysis",
+          sub: "Pick a GPU, model and quantization to estimate VRAM needs, tokens/second and time to first token (TTFT).",
+          h1: "1 · Graphics card",
+          h2: "2 · Model",
+          h3: "3 · KV cache",
+          h4: "4 · Quantization",
+          h5: "Compatibility",
+          h6: "Performance estimate",
+          gpu_l: "Graphics card",
+          gpu_pick: "Select a graphics card…",
+          var_l: "VRAM variant",
+          n_l: "GPU count",
+          uv_chk: "Set usable VRAM",
+          tf_in_l: "FP16 compute (TFLOPS)",
+          tf_miss_t: "FP16 compute missing",
+          tf_miss_d: "Enter this card's FP16 compute (TFLOPS) in the field below.",
+          mf_chk: "Model filtering",
+          uv_l: "Usable VRAM (GB)",
+          uv_range: "Range: 0 – {max} GB (per GPU)",
+          cust_h: "Custom GPU specs",
+          cv_l: "VRAM (GB)",
+          cb_l: "Memory bandwidth (GB/s)",
+          ct_l: "FP16 TFLOPS",
+          cl_l: "GPU link: NVLink/IF (GB/s, 0 = none)",
+          link_l: "Interconnect",
+          par_l: "Parallelism",
+          par_layer: "Layer split (llama.cpp / Ollama)",
+          par_tp: "Tensor parallel (vLLM)",
+          custom_link: "Custom link",
+          p_l: "Total parameters (billions)",
+          ap_l: "Active parameters (MoE)",
+          moe_l: "MoE (Mixture of Experts) model",
+          moe_note:
+            "In MoE models all parameters are loaded into VRAM, but only a subset (the active parameters) runs for each token. So VRAM need follows total parameters, while tokens/s and TTFT follow active parameters. E.g. Qwen3-30B-A3B: total 30, active 3. Leave unchecked for regular (dense) models.",
+          ctx_l: "Context length (num_ctx)",
+          kvq_l: "KV cache precision",
+          kvo_l: "KV size override (KB/token)",
+          kvo_ph: "auto",
+          pr_l: "Prompt length (for TTFT)",
+          search_ph: "Search: e.g. rtx 4090, mi300, a770…",
+          custom_btn: "➕ Build a custom GPU (I'll enter the values)",
+          more: "{n} more results, narrow your search.",
+          none: "No results.",
+          src_embedded: "Built-in summary (offline)",
+          src_live: "JascalAI gpu-database (GitHub, live)",
+          src_fail: "Built-in summary (couldn’t reach GitHub)",
+          custom_name: "Custom GPU (manual)",
+          custom_info: "Enter the values in the boxes below",
+          s_vram: "VRAM",
+          s_bw: "Memory bandwidth",
+          s_tf: "FP16 compute",
+          s_link: "NVLink / Infinity Fabric",
+          s_none: "none",
+          nogpu_t: "No graphics card selected",
+          nogpu_d: "Click “Graphics card” to pick one, or build a custom GPU.",
+          c_gpu: "Graphics card",
+          c_gpu_d: "{name} × {n} · {total} GB total VRAM",
+          c_model: "Model parameters ({p}B{moe})",
+          c_moe: ", {a}B active",
+          c_m_none:
+            "Model doesn’t fit in VRAM even at the lowest quantization (IQ1_S)",
+          c_m_g: "Q8_0 and lower quantizations fit{f16}",
+          c_f16: " (F16 included)",
+          c_m_o: "Only {q} and below may fit",
+          c_kv: "KV cache ({ctx} tokens)",
+          c_kv_d: "{gb} GB · {pct}% of total VRAM",
+          c_kv_bad: " — selected model + KV doesn’t fit",
+          c_q: "Quantization ({q})",
+          c_q_g: "Fits comfortably",
+          c_q_o: "Fits, but tight; OOM risk",
+          c_q_r: "Not enough VRAM",
+          warn_r:
+            "⚠️ Required memory ({need} GB) exceeds available VRAM ({total} GB). Try a lower quantization, a shorter context, Q8/Q4 KV cache or more GPUs. The speeds below are not valid without CPU offload.",
+          warn_o:
+            "⚠️ VRAM usage is above 85%; long contexts or memory fragmentation may cause out-of-memory errors.",
+          bar: "VRAM usage: {pct}% ({need} / {total} GB)",
+          m_w: "Model weights",
+          m_kv: "KV cache",
+          m_buf: "Compute buffer",
+          m_tot: "Total load",
+          m_per: "Per GPU (even split)",
+          r_tt: "Theoretical speed (decode)",
+          r_tp: "Practical speed (decode)",
+          r_ft: "Theoretical TTFT",
+          r_fp: "Practical TTFT",
+          tps: "tokens/s",
+          ttft_s: "first token · {n}-token prompt",
+          sec: "s",
+          sp_bw: "Memory bandwidth (per GPU)",
+          sp_bwe: "Effective bandwidth (theoretical)",
+          sp_tf: "FP16 compute (per GPU)",
+          sp_tfe: "Effective compute (theoretical)",
+          sp_link: "GPU-to-GPU link",
+          sp_bytes: "Data read per token",
+          sp_layers: "Estimated layers / hidden size",
+          sp_kv: "KV cache / token",
+          sp_custom: "Custom link ",
+          note: "Estimates are approximate: decode speed is limited by memory bandwidth (active weights + KV read per token), while TTFT depends on FP16 tensor TFLOPS. Practical values include kernel efficiency, dequantization and inter-GPU communication losses. Layer count and hidden size are estimated from the parameter count; enter a KV override for exact results. GPU data comes from JascalAI gpu-database; FP16 TFLOPS is estimated ×2 for tensor-core cards and NVLink/Infinity Fabric is matched by name. Use a custom GPU to correct any value.",
+        },
+        tr: {
+          title: "LLM GPU Performans Analizi",
+          sub: "Ekran kartı, model ve quantizasyon seçerek VRAM ihtiyacını, token/saniye ve ilk token süresini (TTFT) tahmin edin.",
+          h1: "1 · Ekran kartı",
+          h2: "2 · Model",
+          h3: "3 · KV cache",
+          h4: "4 · Quantizasyon",
+          h5: "Uyumluluk",
+          h6: "Performans tahmini",
+          gpu_l: "Ekran kartı",
+          gpu_pick: "Ekran kartı seç…",
+          var_l: "VRAM varyantı",
+          n_l: "GPU sayısı",
+          uv_chk: "Kullanılabilir VRAM miktarını ayarla",
+          tf_in_l: "FP16 işlem gücü (TFLOPS)",
+          tf_miss_t: "FP16 işlem gücü yok",
+          tf_miss_d: "Bu kartın FP16 işlem gücünü (TFLOPS) aşağıdaki alana girin.",
+          mf_chk: "Model Filtrelemesi",
+          uv_l: "Kullanılabilir VRAM (GB)",
+          uv_range: "Aralık: 0 – {max} GB (GPU başına)",
+          cust_h: "Özel GPU özellikleri",
+          cv_l: "VRAM (GB)",
+          cb_l: "Bellek bant genişliği (GB/s)",
+          ct_l: "FP16 TFLOPS",
+          cl_l: "GPU linki: NVLink/IF (GB/s, 0 = yok)",
+          link_l: "Bağlantı türü",
+          par_l: "Paralelleştirme",
+          par_layer: "Layer split (llama.cpp / Ollama)",
+          par_tp: "Tensor parallel (vLLM)",
+          custom_link: "Özel link",
+          p_l: "Toplam parametre (milyar)",
+          ap_l: "Aktif parametre (MoE)",
+          moe_l: "MoE (Mixture of Experts) model",
+          moe_note:
+            "MoE modellerde parametrelerin tamamı VRAM’e yüklenir, ancak her token için yalnızca bir kısmı (aktif parametre) çalışır. Bu yüzden VRAM ihtiyacı toplam parametreye, token/sn ve TTFT ise aktif parametreye göre hesaplanır. Örn. Qwen3-30B-A3B: toplam 30, aktif 3. Klasik (dense) modellerde işaretlemeyin.",
+          ctx_l: "Bağlam uzunluğu (num_ctx)",
+          kvq_l: "KV cache hassasiyeti",
+          kvo_l: "KV boyutu override (KB/token)",
+          kvo_ph: "otomatik",
+          pr_l: "Prompt uzunluğu (TTFT için)",
+          search_ph: "Kart ara: örn. rtx 4090, mi300, a770…",
+          custom_btn: "➕ Özel GPU kur (değerleri kendim girerim)",
+          more: "{n} sonuç daha var, aramayı daraltın.",
+          none: "Sonuç yok.",
+          src_embedded: "Gömülü özet (çevrimdışı)",
+          src_live: "JascalAI gpu-database (GitHub, canlı)",
+          src_fail: "Gömülü özet (GitHub’a bağlanılamadı)",
+          custom_name: "Özel GPU (manuel)",
+          custom_info: "Değerleri aşağıdaki kutulardan girin",
+          s_vram: "VRAM",
+          s_bw: "Bellek bant genişliği",
+          s_tf: "FP16 işlem gücü",
+          s_link: "NVLink / Infinity Fabric",
+          s_none: "yok",
+          nogpu_t: "Ekran kartı seçilmedi",
+          nogpu_d:
+            "Başlamak için “Ekran kartı” düğmesine tıklayıp bir kart seçin veya özel GPU kurun.",
+          c_gpu: "Ekran kartı",
+          c_gpu_d: "{name} × {n} · toplam {total} GB VRAM",
+          c_model: "Model parametre sayısı ({p}B{moe})",
+          c_moe: ", aktif {a}B",
+          c_m_none:
+            "Model en düşük quantizasyonda (IQ1_S) bile VRAM’e sığmıyor",
+          c_m_g: "Q8_0 ve altındaki quantizasyonlar sığar{f16}",
+          c_f16: " (F16 dahil)",
+          c_m_o: "Yalnızca {q} ve altı sığabilir",
+          c_kv: "KV cache ({ctx} token)",
+          c_kv_d: "{gb} GB · toplam VRAM’in %{pct}",
+          c_kv_bad: " — seçili model + KV sığmıyor",
+          c_q: "Quantizasyon ({q})",
+          c_q_g: "Rahat sığıyor",
+          c_q_o: "Sığıyor ama sınırda; OOM riski var",
+          c_q_r: "VRAM yetersiz",
+          warn_r:
+            "⚠️ Gerekli bellek ({need} GB) mevcut VRAM’i ({total} GB) aşıyor. Daha düşük quantizasyon, daha kısa bağlam, KV cache’i Q8/Q4 yapmak veya daha fazla GPU deneyin. Aşağıdaki hızlar CPU offload olmadan geçerli değildir.",
+          warn_o:
+            "⚠️ VRAM kullanımı %85’in üzerinde; uzun bağlamlarda veya bellek parçalanmasında bellek yetersizliği olabilir.",
+          bar: "VRAM kullanımı: %{pct} ({need} / {total} GB)",
+          m_w: "Model ağırlıkları",
+          m_kv: "KV cache",
+          m_buf: "Çalışma tamponu",
+          m_tot: "Toplam yük",
+          m_per: "GPU başına (eşit bölüşüm)",
+          r_tt: "Teorik hız (decode)",
+          r_tp: "Pratik hız (decode)",
+          r_ft: "Teorik TTFT",
+          r_fp: "Pratik TTFT",
+          tps: "token/sn",
+          ttft_s: "ilk token · {n} token prompt",
+          sec: "sn",
+          sp_bw: "Bellek bant genişliği (GPU başı)",
+          sp_bwe: "Etkin bant genişliği (teorik)",
+          sp_tf: "FP16 işlem gücü (GPU başı)",
+          sp_tfe: "Etkin işlem gücü (teorik)",
+          sp_link: "GPU’lar arası bağlantı",
+          sp_bytes: "Token başına okunan veri",
+          sp_layers: "Tahmini katman / gizli boyut",
+          sp_kv: "KV cache / token",
+          sp_custom: "Özel link ",
+          note: "Tahminler yaklaşık değerlerdir: decode hızı bellek bant genişliğine (token başına okunan aktif ağırlık + KV), TTFT ise FP16 tensor TFLOPS’a göre hesaplanır. Pratik değerler kernel verimliliği, dequantizasyon ve GPU’lar arası iletişim kaybını içerir. Katman sayısı/gizli boyut parametreden tahmin edilir; kesin sonuç için KV override girin. GPU verisi JascalAI gpu-database’den gelir; FP16 TFLOPS değeri tensor çekirdekli kartlarda ×2 ile tahmin edilir, NVLink/Infinity Fabric adlara göre eşleşir. Gerekirse özel GPU ile düzeltin.",
+        },
+      };
+    </script>
+
+    <script>
+      // [name, vendor, [[vram, bw GB/s],...], fp16 TFLOPS, link GB/s, link name]
+      const G = [
+        ["RTX 5090", "NVIDIA", [[32, 1792]], 209, 0],
+        ["RTX 5080", "NVIDIA", [[16, 960]], 112, 0],
+        ["RTX 5070 Ti", "NVIDIA", [[16, 896]], 88, 0],
+        ["RTX 5070", "NVIDIA", [[12, 672]], 61, 0],
+        ["RTX 4090", "NVIDIA", [[24, 1008]], 165, 0],
+        ["RTX 4080 Super", "NVIDIA", [[16, 736]], 104, 0],
+        ["RTX 4070 Ti Super", "NVIDIA", [[16, 672]], 88, 0],
+        ["RTX 4070", "NVIDIA", [[12, 504]], 58, 0],
+        [
+          "RTX 4060 Ti",
+          "NVIDIA",
+          [
+            [16, 288],
+            [8, 288],
+          ],
+          44,
+          0,
+        ],
+        ["RTX 3090", "NVIDIA", [[24, 936]], 71, 112, "NVLink"],
+        ["RTX 3090 Ti", "NVIDIA", [[24, 1008]], 80, 0],
+        [
+          "RTX 3080",
+          "NVIDIA",
+          [
+            [12, 912],
+            [10, 760],
+          ],
+          59,
+          0,
+        ],
+        [
+          "RTX 3060",
+          "NVIDIA",
+          [
+            [12, 360],
+            [8, 240],
+          ],
+          25,
+          0,
+        ],
+        ["RTX 2080 Ti", "NVIDIA", [[11, 616]], 54, 100, "NVLink"],
+        ["RTX A6000", "NVIDIA", [[48, 768]], 155, 112, "NVLink"],
+        ["RTX 6000 Ada", "NVIDIA", [[48, 960]], 364, 0],
+        ["RTX PRO 6000 Blackwell", "NVIDIA", [[96, 1792]], 250, 0],
+        ["L40S", "NVIDIA", [[48, 864]], 362, 0],
+        ["A10", "NVIDIA", [[24, 600]], 125, 0],
+        ["T4", "NVIDIA", [[16, 320]], 65, 0],
+        ["Tesla P40", "NVIDIA", [[24, 346]], 12, 0],
+        [
+          "Tesla V100",
+          "NVIDIA",
+          [
+            [32, 900],
+            [16, 900],
+          ],
+          112,
+          300,
+          "NVLink",
+        ],
+        [
+          "A100",
+          "NVIDIA",
+          [
+            [80, 2039],
+            [40, 1555],
+          ],
+          312,
+          600,
+          "NVLink",
+        ],
+        ["H100 SXM", "NVIDIA", [[80, 3350]], 989, 900, "NVLink"],
+        ["H100 PCIe", "NVIDIA", [[80, 2000]], 756, 600, "NVLink bridge"],
+        ["H200", "NVIDIA", [[141, 4800]], 989, 900, "NVLink"],
+        ["RX 7900 XTX", "AMD", [[24, 960]], 122, 0],
+        ["RX 7900 XT", "AMD", [[20, 800]], 103, 0],
+        ["RX 7800 XT", "AMD", [[16, 624]], 74, 0],
+        ["RX 9070 XT", "AMD", [[16, 640]], 97, 0],
+        ["RX 6900 XT", "AMD", [[16, 512]], 46, 0],
+        ["Radeon Pro W7900", "AMD", [[48, 864]], 123, 0],
+        [
+          "Instinct MI50",
+          "AMD",
+          [
+            [32, 1024],
+            [16, 1024],
+          ],
+          26,
+          0,
+        ],
+        ["Instinct MI210", "AMD", [[64, 1638]], 181, 300, "Infinity Fabric"],
+        ["Instinct MI300X", "AMD", [[192, 5300]], 1307, 896, "Infinity Fabric"],
+        ["Arc A770", "Intel", [[16, 560]], 39, 0],
+        ["Arc B580", "Intel", [[12, 456]], 29, 0],
+      ];
+      const Q = [
+        ["IQ1_S", 1.56],
+        ["IQ1_M", 1.75],
+        ["IQ2_XXS", 2.06],
+        ["IQ2_XS", 2.31],
+        ["IQ2_S", 2.5],
+        ["IQ2_M", 2.7],
+        ["Q2_K", 2.96],
+        ["IQ3_XXS", 3.06],
+        ["IQ3_XS", 3.3],
+        ["Q3_K_S", 3.41],
+        ["IQ3_S", 3.44],
+        ["IQ3_M", 3.66],
+        ["Q3_K_M", 3.74],
+        ["Q3_K_L", 4.03],
+        ["IQ4_XS", 4.25],
+        ["MXFP4", 4.25],
+        ["Q4_0", 4.34],
+        ["Q4_K_S", 4.37],
+        ["IQ4_NL", 4.5],
+        ["AWQ/GPTQ-4bit", 4.5],
+        ["Q4_K_M", 4.58],
+        ["Q4_1", 4.78],
+        ["Q5_0", 5.21],
+        ["Q5_K_S", 5.21],
+        ["Q5_K_M", 5.33],
+        ["Q5_1", 5.65],
+        ["Q6_K", 6.14],
+        ["Q8_0", 7.96],
+        ["FP8", 8],
+        ["F16", 16],
+        ["BF16", 16],
+        ["FP32", 32],
+      ];
+      const PCIE = {
+        "PCIe 3.0 x16": [16, 15],
+        "PCIe 4.0 x16": [32, 12],
+        "PCIe 5.0 x16": [64, 10],
+        "PCIe 4.0 x4": [8, 15],
+      };
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+
+      /* ---------- i18n engine ---------- */
+      let LANG = "en";
+      function t(k, v) {
+        let s =
+          (I18N[LANG] && I18N[LANG][k]) != null
+            ? I18N[LANG][k]
+            : I18N.en[k] != null
+              ? I18N.en[k]
+              : k;
+        if (v) for (const x in v) s = s.split("{" + x + "}").join(v[x]);
+        return s;
+      }
+      function detectLang() {
+        let s = null;
+        try {
+          s = localStorage.getItem("lang");
+        } catch (e) {}
+        if (s && I18N[s]) return s;
+        const l =
+          navigator.languages && navigator.languages.length
+            ? navigator.languages
+            : [navigator.language || "en"];
+        for (const x of l) {
+          const c = String(x).toLowerCase().split("-")[0];
+          if (I18N[c]) return c;
+        }
+        return "en";
+      }
+      function langName(code, inLang) {
+        try {
+          const n = new Intl.DisplayNames([inLang], { type: "language" }).of(
+            code,
+          );
+          return n ? n.charAt(0).toLocaleUpperCase(inLang) + n.slice(1) : code;
+        } catch (e) {
+          return code;
+        }
+      }
+      function buildLangMenu() {
+        const cur = LANGS.find((l) => l.code === LANG) || LANGS[0];
+        $("lflag").textContent = cur.flag;
+        $("lname").textContent = cur.native;
+        $("lmenu").innerHTML = LANGS.map((l) => {
+          const tr = langName(l.code, LANG);
+          const small =
+            tr.toLowerCase() !== l.native.toLowerCase()
+              ? " <small>(" + esc(tr) + ")</small>"
+              : "";
+          return (
+            '<button type="button" class="lo' +
+            (l.code === LANG ? " on" : "") +
+            '" role="option" data-c="' +
+            l.code +
+            '"><span>' +
+            l.flag +
+            "</span><span>" +
+            esc(l.native) +
+            small +
+            "</span></button>"
+          );
+        }).join("");
+      }
+      function applyStatic() {
+        document.documentElement.lang = LANG;
+        document.title = t("title");
+        document
+          .querySelectorAll("[data-i18n]")
+          .forEach((e) => (e.textContent = t(e.dataset.i18n)));
+        document
+          .querySelectorAll("[data-i18n-ph]")
+          .forEach((e) => (e.placeholder = t(e.dataset.i18nPh)));
+        $("pkTx").textContent = CUR ? gname(CUR) : t("gpu_pick");
+        $("ginfo").textContent = CUR
+          ? CUR.vendor + (ginfoTx(CUR) ? " · " + ginfoTx(CUR) : "")
+          : "";
+        renderSrc();
+        buildLangMenu();
+      }
+      function setLang(c) {
+        if (!I18N[c]) c = "en";
+        LANG = c;
+        try {
+          localStorage.setItem("lang", c);
+        } catch (e) {}
+        applyStatic();
+        fillLink();
+        buildList();
+        calc();
+      }
+      const fmt = (x, d = 1) =>
+        isFinite(x)
+          ? x.toLocaleString(LANG, {
+              maximumFractionDigits: d,
+              minimumFractionDigits: d,
+            })
+          : "—";
+      const fmtv = (x) => fmt(x, Number.isInteger(x) ? 0 : 2);
+
+      /* ---------- GPU database ---------- */
+      const gpuS = { value: "" };
+      let CUR = null;
+      let DB = [];
+      let LIST = [];
+      let MF = false;
+      let PREF_VRAM = null;
+      let RAWALL = null;
+      let CARD_TF_MISSING = false;
+      let SRC = "src_embedded";
+      const CUSTOM = {
+        nameKey: "custom_name",
+        infoKey: "custom_info",
+        vendor: "—",
+        link: null,
+        vars: [{ vram: 24, bw: 900, tf: 80 }],
+      };
+      const gname = (d) => (d.nameKey ? t(d.nameKey) : d.label || d.name);
+      const ginfoTx = (d) => (d.infoKey ? t(d.infoKey) : d.info || "");
+      function renderSrc() {
+        $("src").textContent =
+          t(SRC) + " · " + (MF && RAWALL ? RAWALL : DB).length + " GPU";
+      }
+      function linkFor(n) {
+        if (/H100 SXM|H200|H800/i.test(n)) return [900, "NVLink"];
+        if (/H100|A100|A800/i.test(n)) return [600, "NVLink"];
+        if (/V100/i.test(n)) return [300, "NVLink"];
+        if (
+          /RTX 3090$|RTX A[456]\d00|A6000|RTX 2080 Ti|Quadro RTX [68]000/i.test(
+            n,
+          )
+        )
+          return [112, "NVLink"];
+        if (/MI3\d\d/i.test(n)) return [896, "Infinity Fabric"];
+        if (/MI2\d\d|MI100/i.test(n)) return [300, "Infinity Fabric"];
+        return null;
+      }
+      function fromEmbedded() {
+        return G.map((g) => ({
+          name: g[0],
+          vendor: g[1],
+          link: g[4] ? [g[4], g[5] || ""] : null,
+          vars: g[2].map((v) => ({ vram: v[0], bw: v[1], tf: g[3] })),
+        }));
+      }
+      function rowEntry(r) {
+        const base = String(r.name)
+          .replace(/\s+\d+(\.\d+)?\s*GB.*$/i, "")
+          .trim();
+        let tf =
+          (+r.half_float_performance_gflop_s ||
+            +r.single_float_performance_gflop_s ||
+            0) / 1000;
+        if (+r.tensor_cores > 0) tf *= 2;
+        return {
+          key: r.name,
+          label: r.name,
+          name: base,
+          vendor: r.manufacturer || "—",
+          link: linkFor(base),
+          info: [
+            r.architecture,
+            r.memory_type,
+            r.memory_bus_bits ? r.memory_bus_bits + "-bit" : "",
+            r.thermal_design_power_w ? r.thermal_design_power_w + " W TDP" : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          vars: [
+            {
+              vram: +r.memory_size_gb || 0,
+              bw: +r.memory_bandwidth_gb_s || 0,
+              tf: Math.round(tf * 10) / 10,
+            },
+          ],
+        };
+      }
+      function fromRaw(arr) {
+        const map = new Map();
+        const allRows = [];
+        arr.forEach((r) => {
+          if (r && r.name) allRows.push(r);
+          const vram = +r.memory_size_gb,
+            bw = +r.memory_bandwidth_gb_s;
+          if (!(vram >= 2) || !(bw > 0) || !r.name) return;
+          const base = r.name.replace(/\s+\d+(\.\d+)?\s*GB.*$/i, "").trim();
+          const key = (r.manufacturer || "") + "|" + base;
+          let tf =
+            (+r.half_float_performance_gflop_s ||
+              +r.single_float_performance_gflop_s ||
+              0) / 1000;
+          if (+r.tensor_cores > 0) tf *= 2;
+          let e = map.get(key);
+          if (!e) {
+            e = {
+              name: base,
+              vendor: r.manufacturer || "—",
+              link: linkFor(base),
+              info: [
+                r.architecture,
+                r.memory_type,
+                r.memory_bus_bits ? r.memory_bus_bits + "-bit" : "",
+                r.thermal_design_power_w
+                  ? r.thermal_design_power_w + " W TDP"
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              vars: [],
+            };
+            map.set(key, e);
+          }
+          if (!e.vars.some((v) => v.vram === vram && v.bw === bw))
+            e.vars.push({ vram, bw, tf: Math.round(tf * 10) / 10 });
+        });
+        const out = [...map.values()].map(
+          (e) => (e.vars.sort((a, b) => b.vram - a.vram), e),
+        );
+        out.ALL = allRows.map(rowEntry);
+        return out;
+      }
+      const keyOf = (d) => d.key || d.name;
+      function viewDB() {
+        if (MF && RAWALL) return RAWALL;
+        if (!MF) return DB;
+        const out = [];
+        DB.forEach((d) =>
+          d.vars.forEach((v) =>
+            out.push(
+              Object.assign({}, d, {
+                vars: [v],
+                label: d.name + " " + v.vram + " GB",
+              }),
+            ),
+          ),
+        );
+        return out;
+      }
+      function curVram() {
+        if (!CUR || CUR === CUSTOM) return null;
+        const vi = CUR.label ? 0 : +$("var").value || 0;
+        const v = CUR.vars[vi];
+        return v ? v.vram : null;
+      }
+      function findCard(base, vram) {
+        return (
+          viewDB().find(
+            (d) => keyOf(d) === base && d.vars.some((v) => v.vram === vram),
+          ) || null
+        );
+      }
+      function pickCard(base, vram) {
+        const d = findCard(base, vram);
+        if (!d) return false;
+        PREF_VRAM = vram;
+        selectGPU(d);
+        PREF_VRAM = null;
+        return true;
+      }
+      function buildList() {
+        LIST = viewDB();
+        const toks = ($("gs").value || "")
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean);
+        const hit = LIST.filter((d) => {
+          const s = (d.vendor + " " + (d.label || d.name)).toLowerCase();
+          return toks.every((x) => s.includes(x));
+        });
+        $("gl").innerHTML =
+          hit
+            .slice(0, 150)
+            .map(
+              (d) =>
+                '<button type="button" class="it" data-i="' +
+                LIST.indexOf(d) +
+                '"><b>' +
+                esc(d.label || d.name) +
+                "</b><span>" +
+                esc(d.vendor) +
+                " · " +
+                d.vars.map((v) => v.vram + " GB").join(" / ") +
+                " · " +
+                Math.round(d.vars[0].bw) +
+                " GB/s</span></button>",
+            )
+            .join("") +
+          (hit.length > 150
+            ? '<div class="note" style="padding:8px">' +
+              t("more", { n: hit.length - 150 }) +
+              "</div>"
+            : "") +
+          (hit.length
+            ? ""
+            : '<div class="note" style="padding:8px">' + t("none") + "</div>");
+      }
+      function selectGPU(d) {
+        CUR = d;
+        gpuS.value = gname(d);
+        $("pick").classList.add("sel");
+        closeM();
+        fillVar();
+        applyStatic();
+        calc();
+      }
+      function openM() {
+        $("modal").classList.remove("hide");
+        $("gs").value = "";
+        buildList();
+        setTimeout(() => $("gs").focus(), 0);
+      }
+      function closeM() {
+        $("modal").classList.add("hide");
+      }
+      function setDB(arr, src) {
+        const base = CUR && CUR !== CUSTOM ? keyOf(CUR) : null;
+        const vram = curVram();
+        DB = arr.sort((a, b) => a.name.localeCompare(b.name));
+        RAWALL = arr.ALL
+          ? arr.ALL.slice().sort((a, b) => a.label.localeCompare(b.label))
+          : null;
+        SRC = src;
+        buildList();
+        if (base && pickCard(base, vram)) return;
+        if (CUR && CUR !== CUSTOM) selectGPU(CUR);
+        else {
+          renderSrc();
+          calc();
+        }
+      }
+      function fillVar() {
+        const d = CUR;
+        if (!d) return;
+        $("var").innerHTML = "";
+        d.vars.forEach((v, i) => {
+          const o = document.createElement("option");
+          o.value = i;
+          o.textContent = v.vram + " GB";
+          $("var").appendChild(o);
+        });
+        const pi = d.vars.findIndex((v) => v.vram === PREF_VRAM);
+        if (pi >= 0) $("var").value = pi;
+        syncSpec();
+      }
+      function syncSpec() {
+        const d = CUR;
+        if (!d) return;
+        const v = d.vars[$("var").value] || d.vars[0];
+        $("cv").value = v.vram;
+        $("cb").value = v.bw;
+        $("ct").value = v.tf;
+        $("tfin").value = "";
+        CARD_TF_MISSING = !(v.tf > 0);
+        $("cl").value = d.link ? d.link[0] : 0;
+        $("uv").value = String(v.vram);
+        fillLink();
+      }
+      function fillLink() {
+        const g = CUR || {};
+        const cl = +$("cl").value;
+        const s = $("link");
+        const old = s.value;
+        s.innerHTML = "";
+        Object.keys(PCIE).forEach((k) => {
+          const o = document.createElement("option");
+          o.value = k;
+          o.textContent = k + " (~" + PCIE[k][0] + " GB/s)";
+          s.appendChild(o);
+        });
+        if (cl > 0) {
+          const nm = (g.link && g.link[1]) || t("custom_link");
+          const o = document.createElement("option");
+          o.value = "X";
+          o.textContent = nm + " (~" + cl + " GB/s)";
+          s.appendChild(o);
+          s.value = "X";
+        } else s.value = PCIE[old] ? old : "PCIe 4.0 x16";
+      }
+      function gpuInfo() {
+        const d = CUR || { name: "GPU" };
+        const full = +$("cv").value || 0;
+        let use = full;
+        if ($("uvc").checked) {
+          const u = parseFloat($("uv").value);
+          use = isFinite(u) ? Math.min(Math.max(u, 0), full) : full;
+        }
+        return {
+          name: d.nameKey ? gname(d) : d.name,
+          vram: use,
+          full: full,
+          bw: +$("cb").value || 0,
+          tf: +$("ct").value || 0,
+        };
+      }
+
+      /* ---------- model math ---------- */
+      [2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144].forEach((c) => {
+        const o = document.createElement("option");
+        o.value = c;
+        o.textContent = c.toLocaleString("en-US");
+        $("ctx").appendChild(o);
+      });
+      $("ctx").value = 8192;
+      function kvPerTok(P, AP, moe, bytes) {
+        const o = +$("kvo").value;
+        const L = Math.max(8, Math.round(13 * Math.pow(P, 0.4)));
+        const d = Math.sqrt(((moe ? AP : P) * 1e9) / (12 * L));
+        const kv = o > 0 ? o * 1024 * (bytes / 2) : 2 * L * (d / 6) * bytes;
+        return { kv, L, d };
+      }
+      function needGB(P, bpw, kvb, ctx, n) {
+        return ((P * bpw) / 8) * 1.04 + (kvb * ctx) / 1e9 + 0.6 * n;
+      }
+      function cls(p) {
+        return p <= 0.85 ? "g" : p <= 1 ? "o" : "r";
+      }
+      const kvRows = (r) =>
+        r
+          .map((x) => "<span>" + x[0] + "</span><span>" + x[1] + "</span>")
+          .join("");
+      function calc() {
+        const g = gpuInfo(),
+          n = Math.max(1, Math.round(+$("n").value || 1)),
+          moe = $("moe").checked;
+        $("uvWrap").classList.toggle("hide", !CUR);
+        {
+          const u = $("uv");
+          u.dataset.max = g.full;
+          if (g.full > 0 && parseFloat(u.value) > g.full)
+            u.value = String(g.full);
+          $("uvHint").textContent = t("uv_range", { max: fmtv(g.full) });
+        }
+        $("customBox").classList.toggle("hide", CUR !== CUSTOM);
+        const hv = CUR === CUSTOM || MF;
+        $("varW").classList.toggle("hide", hv);
+        $("gpuRow").classList.toggle("one", hv);
+        $("gsum").classList.toggle("hide", !CUR || CUR === CUSTOM);
+        if (CUR && CUR !== CUSTOM) {
+          const cl = +$("cl").value;
+          $("gsum").innerHTML = kvRows([
+            [
+              t("s_vram"),
+              (g.vram < g.full ? fmtv(g.vram) + " / " : "") +
+                fmtv(g.full) +
+                " GB",
+            ],
+            [t("s_bw"), fmt(g.bw, 0) + " GB/s"],
+            [t("s_tf"), fmt(g.tf, 1) + " TFLOPS"],
+            [t("s_link"), cl > 0 ? "~" + cl + " GB/s" : t("s_none")],
+          ]);
+        }
+        const needTf =
+          !!CUR && CUR !== CUSTOM && CARD_TF_MISSING && g.full > 0 && g.bw > 0;
+        $("tfFix").classList.toggle("hide", !needTf);
+        if (!(g.full > 0 && g.bw > 0 && g.tf > 0)) {
+          $("checks").innerHTML =
+            '<div class="st o"><span class="dot">🟠</span><div><b>' +
+            (needTf ? t("tf_miss_t") : t("nogpu_t")) +
+            '</b><span class="d">' +
+            (needTf ? t("tf_miss_d") : t("nogpu_d")) +
+            "</span></div></div>";
+          ["res", "spec", "mem"].forEach((i) => ($(i).innerHTML = ""));
+          $("bar").style.width = "0";
+          $("barTx").textContent = "";
+          $("warn").style.display = "none";
+          return;
+        }
+        const P = +$("p").value || 1;
+        let AP = moe ? +$("ap").value || P : P;
+        if (AP > P) AP = P;
+        const ctx = +$("ctx").value,
+          kvB = +$("kvq").value,
+          pr = +$("pr").value || 1;
+        const { kv, L, d } = kvPerTok(P, AP, moe, kvB);
+        const total = g.vram * n,
+          tot = Math.max(total, 0.001);
+        $("multi").classList.toggle("hide", n < 2);
+        const qsel = $("q");
+        const cur = qsel.value || "Q4_K_M";
+        qsel.innerHTML = "";
+        Q.forEach((q) => {
+          const nd = needGB(P, q[1], kv, ctx, n);
+          const c = cls(nd / tot);
+          const o = document.createElement("option");
+          o.value = q[0];
+          o.textContent =
+            (c === "g" ? "🟢 " : c === "o" ? "🟠 " : "🔴 ") +
+            q[0] +
+            " (~" +
+            q[1] +
+            " bit) · " +
+            fmt(nd) +
+            " GB";
+          qsel.appendChild(o);
+        });
+        qsel.value = cur;
+        const qd =
+          Q.find((x) => x[0] === qsel.value) ||
+          Q.find((x) => x[0] === "Q4_K_M");
+        const bpw = qd[1];
+        const wGB = ((P * bpw) / 8) * 1.04,
+          kvGB = (kv * ctx) / 1e9,
+          need = wGB + kvGB + 0.6 * n,
+          pct = need / tot;
+        const rows = [];
+        rows.push([
+          "g",
+          t("c_gpu"),
+          t("c_gpu_d", { name: g.name, n: n, total: fmtv(total) }),
+        ]);
+        const fitQ = Q.filter(
+          (q) => ((P * q[1]) / 8) * 1.04 + 0.6 * n <= total * 0.9,
+        ).map((q) => q[0]);
+        let pc, pt;
+        if (!fitQ.length) {
+          pc = "r";
+          pt = t("c_m_none");
+        } else if (fitQ.includes("Q8_0")) {
+          pc = "g";
+          pt = t("c_m_g", { f16: fitQ.includes("F16") ? t("c_f16") : "" });
+        } else {
+          pc = "o";
+          pt = t("c_m_o", { q: fitQ[fitQ.length - 1] });
+        }
+        rows.push([
+          pc,
+          t("c_model", {
+            p: fmt(P, 1),
+            moe: moe ? t("c_moe", { a: fmt(AP, 1) }) : "",
+          }),
+          pt,
+        ]);
+        const kp = kvGB / tot;
+        const kc = need > total ? "r" : kp > 0.25 ? "o" : "g";
+        rows.push([
+          kc,
+          t("c_kv", { ctx: ctx.toLocaleString(LANG) }),
+          t("c_kv_d", { gb: fmt(kvGB, 2), pct: fmt(kp * 100, 0) }) +
+            (kc === "r" ? t("c_kv_bad") : ""),
+        ]);
+        const qc = cls(pct);
+        rows.push([
+          qc,
+          t("c_q", { q: qd[0] }),
+          t(qc === "g" ? "c_q_g" : qc === "o" ? "c_q_o" : "c_q_r"),
+        ]);
+        $("checks").innerHTML = rows
+          .map(
+            (r) =>
+              '<div class="st ' +
+              r[0] +
+              '"><span class="dot">' +
+              (r[0] === "g" ? "🟢" : r[0] === "o" ? "🟠" : "🔴") +
+              "</span><div><b>" +
+              r[1] +
+              '</b><span class="d">' +
+              r[2] +
+              "</span></div></div>",
+          )
+          .join("");
+        const w = $("warn");
+        if (pct > 1) {
+          w.style.display = "block";
+          w.style.background = "var(--rb)";
+          w.style.borderColor = "var(--r)";
+          w.textContent = t("warn_r", { need: fmt(need), total: fmtv(total) });
+        } else if (pct > 0.85) {
+          w.style.display = "block";
+          w.style.background = "var(--ob)";
+          w.style.borderColor = "var(--o)";
+          w.textContent = t("warn_o");
+        } else {
+          w.style.display = "none";
+        }
+        const bar = $("bar");
+        bar.style.width = Math.min(100, pct * 100) + "%";
+        bar.style.background = "var(--" + qc + ")";
+        $("barTx").textContent = t("bar", {
+          pct: fmt(Math.min(pct, 9.99) * 100, 0),
+          need: fmt(need),
+          total: fmtv(total),
+        });
+        $("mem").innerHTML = kvRows([
+          [t("m_w"), fmt(wGB, 2) + " GB"],
+          [t("m_kv"), fmt(kvGB, 2) + " GB"],
+          [t("m_buf"), fmt(0.6 * n, 1) + " GB"],
+          [t("m_tot"), fmt(need, 2) + " GB"],
+          [t("m_per"), fmt(need / n, 2) + " GB"],
+        ]);
+        const lk = $("link").value;
+        let linkBW, lat;
+        if (lk === "X") {
+          linkBW = +$("cl").value;
+          lat = 5;
+        } else {
+          linkBW = (PCIE[lk] || PCIE["PCIe 4.0 x16"])[0];
+          lat = (PCIE[lk] || PCIE["PCIe 4.0 x16"])[1];
+        }
+        const tp = $("par").value === "tp" && n > 1;
+        const lt = lat * 1e-6,
+          lb = linkBW * 1e9;
+        const bytesTok = (AP * 1e9 * bpw) / 8 + kv * ctx;
+        const bwT = (tp ? n : 1) * g.bw * 1e9;
+        const tokT = bwT / bytesTok;
+        let eff = bpw >= 8 ? 0.75 : bpw >= 4 ? 0.68 : 0.58;
+        if (moe) eff *= 0.85;
+        if (tp) eff *= 0.92;
+        let comm = 0;
+        if (n > 1) {
+          comm = tp
+            ? 2 * L * (lt + (((2 * (n - 1)) / n) * d * 2) / lb)
+            : (n - 1) * (lt + (d * 2) / lb);
+        }
+        const tokP = 1 / (bytesTok / (bwT * eff) + comm);
+        const flops = 2 * AP * 1e9 * pr + 2 * L * d * pr * pr;
+        const tfT = (tp ? n : 1) * g.tf * 1e12;
+        const wRead = (P * 1e9 * bpw) / 8 / ((tp ? n : 1) * g.bw * 1e9);
+        const ttT = Math.max(flops / tfT, moe ? wRead : 0);
+        let mfu = bpw >= 8 ? 0.5 : 0.4;
+        if (moe) mfu *= 0.8;
+        let pcomm = 0;
+        if (n > 1) {
+          pcomm = tp
+            ? 2 * L * (lt + (((2 * (n - 1)) / n) * d * 2 * pr) / lb)
+            : (n - 1) * (lt + (d * 2 * pr) / lb);
+        }
+        const ttP = Math.max(flops / (tfT * mfu), wRead) + pcomm + 0.05;
+        $("resC").classList.toggle("dim", pct > 1);
+        const tm = (s) =>
+          s < 1 ? fmt(s * 1000, 0) + " ms" : fmt(s, 2) + " " + t("sec");
+        const sub = t("ttft_s", { n: pr });
+        $("res").innerHTML = [
+          [t("r_tt"), fmt(tokT), t("tps")],
+          [t("r_tp"), fmt(tokP), t("tps")],
+          [t("r_ft"), tm(ttT), sub],
+          [t("r_fp"), tm(ttP), sub],
+        ]
+          .map(
+            (r) =>
+              "<div><small>" +
+              r[0] +
+              "</small><strong>" +
+              r[1] +
+              "</strong> <em>" +
+              r[2] +
+              "</em></div>",
+          )
+          .join("");
+        $("spec").innerHTML = kvRows([
+          [t("sp_bw"), fmt(g.bw, 0) + " GB/s"],
+          [t("sp_bwe"), fmt(bwT / 1e9, 0) + " GB/s"],
+          [t("sp_tf"), fmt(g.tf, 0) + " TFLOPS"],
+          [t("sp_tfe"), fmt(tfT / 1e12, 0) + " TFLOPS"],
+          [
+            t("sp_link"),
+            n > 1
+              ? (lk === "X"
+                  ? ((CUR && CUR.link && CUR.link[1]) || t("sp_custom")) + " "
+                  : lk + " ") +
+                "~" +
+                linkBW +
+                " GB/s"
+              : "—",
+          ],
+          [t("sp_bytes"), fmt(bytesTok / 1e9, 2) + " GB"],
+          [t("sp_layers"), L + " / " + fmt(d, 0)],
+          [t("sp_kv"), fmt(kv / 1024, 0) + " KB"],
+        ]);
+      }
+
+      /* ---------- numeric input restrictions ---------- */
+      function cleanNum(el) {
+        const dec = el.dataset.num === "dec";
+        const old = el.value;
+        let v = old
+          .replace(/,/g, ".")
+          .replace(dec ? /[^0-9.]/g : /[^0-9]/g, "");
+        if (dec) {
+          const i = v.indexOf(".");
+          if (i >= 0) {
+            const dp = el.dataset.dp !== undefined ? +el.dataset.dp : 2;
+            v =
+              v.slice(0, i + 1) +
+              v
+                .slice(i + 1)
+                .replace(/\./g, "")
+                .slice(0, dp);
+          }
+        }
+        v = v.replace(/^0+(?=\d)/, "");
+        const mx = el.dataset.max !== undefined ? +el.dataset.max : Infinity;
+        if (v !== "" && v !== "." && +v > mx) v = String(mx);
+        if (v !== old) {
+          const pos = Math.max(
+            0,
+            (el.selectionStart || 0) - (old.length - v.length),
+          );
+          el.value = v;
+          try {
+            el.setSelectionRange(pos, pos);
+          } catch (e) {}
+        }
+      }
+      document.addEventListener("beforeinput", (e) => {
+        const el = e.target;
+        if (!el.dataset || !el.dataset.num || !e.data) return;
+        if (
+          !(el.dataset.num === "dec" ? /^[0-9.,]+$/ : /^[0-9]+$/).test(e.data)
+        )
+          e.preventDefault();
+      });
+      document.addEventListener(
+        "input",
+        (e) => {
+          const el = e.target;
+          if (el.dataset && el.dataset.num) cleanNum(el);
+        },
+        true,
+      );
+      document.addEventListener("focusout", (e) => {
+        const el = e.target;
+        if (!el.dataset || !el.dataset.num) return;
+        let v = el.value.replace(/\.$/, "");
+        const mn = el.dataset.min;
+        const def = el.dataset.def === "max" ? el.dataset.max : el.dataset.def;
+        if (v === "" || v === ".") {
+          v = def !== undefined ? String(def) : "";
+        } else if (mn !== undefined && +v < +mn) v = mn;
+        if (v !== el.value) {
+          el.value = v;
+          if (el.id === "cl") fillLink();
+          calc();
+        }
+      });
+      $("mf").onchange = () => {
+        const base = CUR && CUR !== CUSTOM ? keyOf(CUR) : null;
+        const vram = curVram();
+        MF = $("mf").checked;
+        renderSrc();
+        buildList();
+        if (!base || !pickCard(base, vram)) calc();
+      };
+      $("uvc").onchange = () => {
+        $("uvBox").classList.toggle("hide", !$("uvc").checked);
+        calc();
+      };
+
+      /* ---------- events ---------- */
+      $("moe").onchange = () => {
+        $("apw").classList.toggle("hide", !$("moe").checked);
+        calc();
+      };
+      [
+        "var",
+        "n",
+        "link",
+        "par",
+        "p",
+        "ap",
+        "ctx",
+        "kvq",
+        "kvo",
+        "pr",
+        "q",
+        "cv",
+        "cb",
+        "ct",
+        "cl",
+        "uv",
+      ].forEach((id) => {
+        $(id).addEventListener("input", () => {
+          if (id === "cl") fillLink();
+          calc();
+        });
+      });
+      $("tfin").addEventListener("input", () => {
+        $("ct").value = $("tfin").value;
+        calc();
+      });
+      $("var").addEventListener("input", () => {
+        syncSpec();
+        calc();
+      });
+      $("gs").addEventListener("input", buildList);
+      $("pick").onclick = openM;
+      $("mx").onclick = closeM;
+      $("modal").addEventListener("click", (e) => {
+        if (e.target.id === "modal") closeM();
+      });
+      $("gl").addEventListener("click", (e) => {
+        const b = e.target.closest(".it");
+        if (b) selectGPU(LIST[+b.dataset.i]);
+      });
+      $("gc").onclick = () => selectGPU(CUSTOM);
+      $("lbtn").onclick = (e) => {
+        e.stopPropagation();
+        $("lmenu").classList.toggle("hide");
+      };
+      $("lmenu").addEventListener("click", (e) => {
+        const b = e.target.closest(".lo");
+        if (b) {
+          setLang(b.dataset.c);
+          $("lmenu").classList.add("hide");
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".lg")) $("lmenu").classList.add("hide");
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeM();
+          $("lmenu").classList.add("hide");
+        }
+      });
+
+      /* ---------- init ---------- */
+      LANG = detectLang();
+      applyStatic();
+      setDB(fromEmbedded(), "src_embedded");
+      (async () => {
+        try {
+          const c = new AbortController();
+          setTimeout(() => c.abort(), 10000);
+          const r = await fetch(
+            "https://raw.githubusercontent.com/JascalAI/gpu-database/main/data/all.json",
+            { signal: c.signal },
+          );
+          if (!r.ok) throw 0;
+          setDB(fromRaw(await r.json()), "src_live");
+        } catch (x) {
+          SRC = "src_fail";
+          renderSrc();
+        }
+      })();
+    </script>
+  </body>
+</html>
